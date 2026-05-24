@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Operação</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #0d0d0d;
+  --bg2: #141414;
+  --bg3: #1a1a1a;
+  --bg4: #222;
+  --border: #2a2a2a;
+  --border2: #333;
+  --text: #f0f0f0;
+  --text2: #999;
+  --text3: #555;
+  --green: #39e078;
+  --green-dim: rgba(57,224,120,0.12);
+  --red: #f05252;
+  --red-dim: rgba(240,82,82,0.12);
+  --yellow: #f5a623;
+  --yellow-dim: rgba(245,166,35,0.12);
+  --blue: #4f9cf9;
+  --blue-dim: rgba(79,156,249,0.12);
+  --accent: #39e078;
+  --radius: 10px;
+  --radius-sm: 6px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 210px; flex-shrink: 0;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  padding: 16px 10px;
+  overflow-y: auto;
+}
+.logo { font-size: 13px; font-weight: 700; color: var(--accent); padding: 4px 8px 16px; letter-spacing: 1px; text-transform: uppercase; }
+.nav-section { font-size: 10px; color: var(--text3); padding: 4px 8px; letter-spacing: 1px; text-transform: uppercase; margin: 8px 0 4px; }
+.nav-btn {
+  width: 100%; text-align: left; padding: 8px 10px;
+  border-radius: var(--radius-sm); border: none;
+  background: transparent; color: var(--text2);
+  cursor: pointer; font-size: 13px; font-family: 'Syne', sans-serif;
+  display: flex; align-items: center; gap: 8px;
+  transition: all .15s;
+}
+.nav-btn:hover { background: var(--bg3); color: var(--text); }
+.nav-btn.active { background: var(--green-dim); color: var(--green); font-weight: 600; }
+.nav-btn .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+.add-btn {
+  width: 100%; padding: 8px 10px; margin-top: 4px;
+  border-radius: var(--radius-sm); border: 1px dashed var(--border2);
+  background: transparent; color: var(--text3); cursor: pointer;
+  font-size: 12px; font-family: 'Syne', sans-serif;
+  transition: all .15s;
+}
+.add-btn:hover { border-color: var(--green); color: var(--green); }
+
+/* MAIN */
+.main { flex: 1; overflow-y: auto; padding: 20px; background: var(--bg); }
+.page { display: none; }
+.page.active { display: block; }
+.page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.page-title { font-size: 18px; font-weight: 700; color: var(--text); }
+
+/* METRICS */
+.metrics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+.metric {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px 14px;
+}
+.metric-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+.metric-value { font-size: 17px; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: var(--text); }
+.metric-value.g { color: var(--green); }
+.metric-value.r { color: var(--red); }
+
+/* CARDS */
+.card {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px;
+  margin-bottom: 12px;
+}
+.card-title { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 260px; gap: 12px; margin-bottom: 12px; }
+
+/* FORM */
+.field { margin-bottom: 10px; }
+.field label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+input, select, textarea {
+  width: 100%; padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border2);
+  background: var(--bg3); color: var(--text);
+  font-size: 13px; font-family: 'Syne', sans-serif;
+  transition: border .15s;
+}
+input:focus, select:focus { outline: none; border-color: var(--green); }
+select option { background: var(--bg3); }
+
+/* BUTTONS */
+.btn-green {
+  padding: 8px 16px; border-radius: var(--radius-sm); border: none;
+  background: var(--green); color: #000; font-size: 13px;
+  font-weight: 700; font-family: 'Syne', sans-serif;
+  cursor: pointer; transition: opacity .15s;
+}
+.btn-green:hover { opacity: .85; }
+.btn-green.full { width: 100%; margin-top: 10px; }
+.btn-outline {
+  padding: 6px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--text2); font-size: 12px;
+  font-family: 'Syne', sans-serif; cursor: pointer; transition: all .15s;
+}
+.btn-outline:hover { border-color: var(--text2); color: var(--text); }
+.btn-del {
+  padding: 4px 8px; border-radius: var(--radius-sm);
+  border: none; background: var(--red-dim); color: var(--red);
+  font-size: 11px; cursor: pointer;
+}
+
+/* PERIOD */
+.period-btns { display: flex; gap: 4px; }
+.period-btns button {
+  font-size: 11px; padding: 4px 10px;
+  border-radius: var(--radius-sm); border: 1px solid var(--border2);
+  background: transparent; color: var(--text2); cursor: pointer; font-family: 'Syne', sans-serif;
+  transition: all .15s;
+}
+.period-btns button.active { background: var(--green-dim); color: var(--green); border-color: var(--green); }
+
+/* TABLE */
+.tbl-wrap { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tbl th { color: var(--text3); font-weight: 500; padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; white-space: nowrap; }
+.tbl td { padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+.tbl tr:last-child td { border-bottom: none; }
+.tbl tr:hover td { background: var(--bg3); }
+.tbl td.g { color: var(--green); font-family: 'JetBrains Mono', monospace; }
+.tbl td.r { color: var(--red); font-family: 'JetBrains Mono', monospace; }
+.tbl td.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* BADGES */
+.badge { font-size: 10px; padding: 3px 8px; border-radius: 100px; font-weight: 600; }
+.badge.pendente { background: var(--yellow-dim); color: var(--yellow); }
+.badge.contatado { background: var(--blue-dim); color: var(--blue); }
+.badge.convertido { background: var(--green-dim); color: var(--green); }
+.badge.perdido { background: var(--red-dim); color: var(--red); }
+
+/* CALC RESULT */
+.calc-result { background: var(--bg3); border-radius: var(--radius-sm); border: 1px solid var(--border); padding: 10px; margin-top: 10px; }
+.cr-row { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.cr-row:last-child { border-bottom: none; font-weight: 600; }
+.cr-row .val { font-family: 'JetBrains Mono', monospace; }
+
+/* WPP BUTTON */
+.wpp-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 8px; border-radius: var(--radius-sm);
+  background: var(--green-dim); color: var(--green);
+  font-size: 11px; text-decoration: none; font-weight: 600;
+  transition: opacity .15s;
+}
+.wpp-btn:hover { opacity: .8; }
+
+/* TODAY BADGE */
+.today { font-size: 10px; padding: 2px 6px; border-radius: 100px; background: var(--yellow-dim); color: var(--yellow); margin-left: 6px; font-weight: 600; }
+
+/* EMPTY */
+.empty { text-align: center; color: var(--text3); padding: 40px; font-size: 13px; }
+
+/* MODAL */
+.modal-bg {
+  display: none; position: fixed; top: 0; left: 0;
+  width: 100%; height: 100%; background: rgba(0,0,0,.7);
+  z-index: 100; align-items: center; justify-content: center;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: var(--radius); padding: 20px; width: 300px;
+}
+.modal h3 { font-size: 15px; font-weight: 700; margin-bottom: 14px; color: var(--text); }
+.modal-btns { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; }
+
+/* STATUS SELECT */
+.status-sel { width: auto; font-size: 11px; padding: 3px 6px; }
+
+/* HEADER DEL */
+.del-op { font-size: 11px; padding: 4px 10px; border-radius: var(--radius-sm); border: 1px solid #3a1a1a; background: transparent; color: var(--red); cursor: pointer; font-family: 'Syne', sans-serif; }
+.del-op:hover { background: var(--red-dim); }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo">⬡ Painel</div>
+  <div class="nav-section">Operações</div>
+  <div id="ops-nav"></div>
+  <button class="add-btn" onclick="novaOperacao()">+ Nova operação</button>
+  <div class="nav-section">Geral</div>
+  <button class="nav-btn" onclick="showPage('agendamentos')">📅 Agendamentos</button>
+  <button class="nav-btn" onclick="showPage('clientes')">👥 Clientes</button>
+  <button class="nav-btn" onclick="showPage('calculadora')">🧮 Calculadora</button>
+</div>
+
+<div class="main">
+
+  <!-- EMPTY -->
+  <div id="page-empty" class="page active">
+    <div class="empty" style="padding:80px">
+      <div style="font-size:32px;margin-bottom:12px">⬡</div>
+      <div>Crie sua primeira operação na sidebar</div>
+    </div>
+  </div>
+
+  <!-- OPERAÇÃO -->
+  <div id="page-op" class="page">
+    <div class="page-header">
+      <div class="page-title" id="op-title">Operação</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="period-btns">
+          <button class="active" onclick="setPeriodo(7,this)">7d</button>
+          <button onclick="setPeriodo(14,this)">14d</button>
+          <button onclick="setPeriodo(30,this)">30d</button>
+        </div>
+        <button class="del-op" onclick="deletarOp()">Excluir</button>
+      </div>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Faturamento</div><div class="metric-value g" id="m-fat">R$ 0</div></div>
+      <div class="metric"><div class="metric-label">Vendas</div><div class="metric-value" id="m-vd">0</div></div>
+      <div class="metric"><div class="metric-label">Ticket médio</div><div class="metric-value" id="m-tk">R$ 0</div></div>
+      <div class="metric"><div class="metric-label">Investido</div><div class="metric-value r" id="m-inv">R$ 0</div></div>
+      <div class="metric"><div class="metric-label">Lucro</div><div class="metric-value g" id="m-lc">R$ 0</div></div>
+      <div class="metric"><div class="metric-label">ROI</div><div class="metric-value g" id="m-roi">0%</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">Faturamento por dia</div>
+        <div style="position:relative;height:190px"><canvas id="chartOp"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Registrar dia</div>
+        <div class="field"><label>Data</label><input type="date" id="rg-data"></div>
+        <div class="field"><label>Faturamento (R$)</label><input type="number" id="rg-fat" placeholder="0" oninput="calcDia()"></div>
+        <div class="field"><label>Vendas</label><input type="number" id="rg-vd" placeholder="0" oninput="calcDia()"></div>
+        <div class="field"><label>Investido (R$)</label><input type="number" id="rg-inv" placeholder="0" oninput="calcDia()"></div>
+        <div class="calc-result">
+          <div class="cr-row"><span>Ticket</span><span class="val" id="cr-tk">R$ 0</span></div>
+          <div class="cr-row"><span>Lucro</span><span class="val g" id="cr-lc">R$ 0</span></div>
+          <div class="cr-row"><span>ROI</span><span class="val g" id="cr-roi">0%</span></div>
+        </div>
+        <button class="btn-green full" onclick="salvarDia()">Salvar dia</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="card-title" style="margin:0">Histórico</div>
+        <span id="hist-total" style="font-size:12px;font-weight:600;color:var(--green);font-family:'JetBrains Mono',monospace"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Data</th><th>Faturamento</th><th>Vendas</th><th>Ticket</th><th>Investido</th><th>Lucro</th><th>ROI</th><th></th></tr></thead>
+          <tbody id="hist-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- AGENDAMENTOS -->
+  <div id="page-agendamentos" class="page">
+    <div class="page-header"><div class="page-title">Agendamentos</div></div>
+    <div class="card">
+      <div class="card-title">Novo agendamento</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field"><label>Nome do lead</label><input type="text" id="ag-nome" placeholder="Nome completo"></div>
+        <div class="field"><label>WhatsApp</label><input type="text" id="ag-wpp" placeholder="41999999999"></div>
+        <div class="field"><label>Data</label><input type="date" id="ag-data"></div>
+        <div class="field"><label>Hora</label><input type="time" id="ag-hora"></div>
+      </div>
+      <div class="field"><label>Observação</label><input type="text" id="ag-obs" placeholder="Interesse em..."></div>
+      <button class="btn-green" onclick="salvarAgendamento()">Agendar lead</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Lista de agendamentos</div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Nome</th><th>Data / Hora</th><th>Observação</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody id="ag-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLIENTES -->
+  <div id="page-clientes" class="page">
+    <div class="page-header"><div class="page-title">Clientes</div></div>
+    <div class="card">
+      <div class="card-title">Cadastrar cliente</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field"><label>Nome</label><input type="text" id="cl-nome" placeholder="Nome completo"></div>
+        <div class="field"><label>WhatsApp</label><input type="text" id="cl-wpp" placeholder="41999999999"></div>
+        <div class="field"><label>Email</label><input type="email" id="cl-email" placeholder="email@email.com"></div>
+        <div class="field"><label>Produto comprado</label><input type="text" id="cl-prod" placeholder="Nome do produto"></div>
+        <div class="field"><label>Valor (R$)</label><input type="number" id="cl-valor" placeholder="0"></div>
+        <div class="field"><label>Data da compra</label><input type="date" id="cl-data"></div>
+      </div>
+      <button class="btn-green" onclick="salvarCliente()">Cadastrar</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Clientes cadastrados</div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Nome</th><th>Produto</th><th>Valor</th><th>Data</th><th>WhatsApp</th><th></th></tr></thead>
+          <tbody id="cl-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- CALCULADORA -->
+  <div id="page-calculadora" class="page">
+    <div class="page-header"><div class="page-title">Calculadora</div></div>
+    <div class="card" style="max-width:380px">
+      <div class="field"><label>Faturamento (R$)</label><input type="number" id="ca-fat" placeholder="0" oninput="calcStandalone()"></div>
+      <div class="field"><label>Vendas</label><input type="number" id="ca-vd" placeholder="0" oninput="calcStandalone()"></div>
+      <div class="field"><label>Investido em anúncios (R$)</label><input type="number" id="ca-inv" placeholder="0" oninput="calcStandalone()"></div>
+      <div class="calc-result">
+        <div class="cr-row"><span>Ticket médio</span><span class="val" id="ca-tk">R$ 0,00</span></div>
+        <div class="cr-row"><span>CPV</span><span class="val" id="ca-cpv">R$ 0,00</span></div>
+        <div class="cr-row"><span>Lucro bruto</span><span class="val g" id="ca-lc">R$ 0,00</span></div>
+        <div class="cr-row"><span>ROI</span><span class="val g" id="ca-roi">0%</span></div>
+        <div class="cr-row"><span>ROAS</span><span class="val g" id="ca-roas">0x</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-nova-op">
+  <div class="modal">
+    <h3>Nova operação</h3>
+    <div class="field"><label>Nome da operação</label><input type="text" id="nova-op-nome" placeholder="Ex: Produto A, Lançamento Maio..."></div>
+    <div class="modal-btns">
+      <button class="btn-outline" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-green" onclick="criarOperacao()">Criar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmt = v => 'R$ ' + Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = v => Number(v).toFixed(1) + '%';
+const store = k => JSON.parse(localStorage.getItem(k)||'[]');
+const save = (k,v) => localStorage.setItem(k,JSON.stringify(v));
+
+let ops = store('ops_v2');
+let currentOp = null;
+let periodo = 7;
+let chart = null;
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn, #ops-nav .nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(id==='agendamentos') { renderAgendamentos(); document.querySelectorAll('.sidebar .nav-btn')[0].classList.add('active'); }
+  if(id==='clientes') { renderClientes(); document.querySelectorAll('.sidebar .nav-btn')[1].classList.add('active'); }
+  if(id==='calculadora') document.querySelectorAll('.sidebar .nav-btn')[2].classList.add('active');
+  currentOp = null;
+}
+
+function showOp(id) {
+  currentOp = id;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-op').classList.add('active');
+  document.querySelectorAll('#ops-nav .nav-btn').forEach(b=>b.classList.remove('active'));
+  const btn = document.querySelector(`#ops-nav [data-id="${id}"]`);
+  if(btn) btn.classList.add('active');
+  const op = ops.find(o=>o.id===id);
+  document.getElementById('op-title').textContent = op ? op.nome : '';
+  document.getElementById('rg-data').value = new Date().toISOString().split('T')[0];
+  renderOp();
+}
+
+function renderOpsNav() {
+  const nav = document.getElementById('ops-nav');
+  nav.innerHTML = '';
+  ops.forEach(op => {
+    const btn = document.createElement('button');
+    btn.className = 'nav-btn';
+    btn.setAttribute('data-id', op.id);
+    btn.innerHTML = `<span class="dot"></span>${op.nome}`;
+    btn.onclick = () => showOp(op.id);
+    nav.appendChild(btn);
+  });
+}
+
+function novaOperacao() {
+  document.getElementById('nova-op-nome').value='';
+  document.getElementById('modal-nova-op').classList.add('open');
+  setTimeout(()=>document.getElementById('nova-op-nome').focus(),100);
+}
+function fecharModal() { document.getElementById('modal-nova-op').classList.remove('open'); }
+function criarOperacao() {
+  const nome = document.getElementById('nova-op-nome').value.trim();
+  if(!nome) return;
+  const op = {id:Date.now().toString(), nome, hist:[]};
+  ops.push(op); save('ops_v2',ops);
+  fecharModal(); renderOpsNav(); showOp(op.id);
+}
+function deletarOp() {
+  if(!currentOp||!confirm('Excluir esta operação?')) return;
+  ops = ops.filter(o=>o.id!==currentOp);
+  save('ops_v2',ops); currentOp=null; renderOpsNav();
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-empty').classList.add('active');
+}
+
+function getOp() { return ops.find(o=>o.id===currentOp); }
+
+function salvarDia() {
+  const op=getOp(); if(!op) return;
+  const data=document.getElementById('rg-data').value;
+  const fat=parseFloat(document.getElementById('rg-fat').value)||0;
+  const vd=parseInt(document.getElementById('rg-vd').value)||0;
+  const inv=parseFloat(document.getElementById('rg-inv').value)||0;
+  if(!data||!fat) return alert('Preencha data e faturamento');
+  const idx=op.hist.findIndex(h=>h.data===data);
+  const entry={data,fat,vd,inv};
+  if(idx>=0) op.hist[idx]=entry; else op.hist.push(entry);
+  op.hist.sort((a,b)=>b.data.localeCompare(a.data));
+  save('ops_v2',ops);
+  document.getElementById('rg-fat').value='';
+  document.getElementById('rg-vd').value='';
+  document.getElementById('rg-inv').value='';
+  renderOp();
+}
+
+function setPeriodo(p,btn) {
+  periodo=p;
+  document.querySelectorAll('.period-btns button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderOp();
+}
+
+function getFiltered(hist) {
+  const cut=new Date(); cut.setDate(cut.getDate()-periodo);
+  return hist.filter(h=>new Date(h.data)>=cut);
+}
+
+function renderOp() {
+  const op=getOp(); if(!op) return;
+  const data=getFiltered(op.hist);
+  const fat=data.reduce((s,h)=>s+h.fat,0);
+  const vd=data.reduce((s,h)=>s+h.vd,0);
+  const inv=data.reduce((s,h)=>s+h.inv,0);
+  const lucro=fat-inv, roi=inv>0?(lucro/inv)*100:0, tk=vd>0?fat/vd:0;
+  document.getElementById('m-fat').textContent=fmt(fat);
+  document.getElementById('m-vd').textContent=vd;
+  document.getElementById('m-tk').textContent=fmt(tk);
+  document.getElementById('m-inv').textContent=fmt(inv);
+  document.getElementById('m-lc').textContent=fmt(lucro);
+  document.getElementById('m-lc').className='metric-value '+(lucro>=0?'g':'r');
+  document.getElementById('m-roi').textContent=pct(roi);
+  document.getElementById('m-roi').className='metric-value '+(roi>=0?'g':'r');
+  const total=op.hist.reduce((s,h)=>s+h.fat,0);
+  document.getElementById('hist-total').textContent='Total: '+fmt(total);
+  const tbody=document.getElementById('hist-body');
+  tbody.innerHTML='';
+  op.hist.forEach((h,i)=>{
+    const l=h.fat-h.inv, r2=h.inv>0?(l/h.inv)*100:0, t=h.vd>0?h.fat/h.vd:0;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="mono">${h.data.split('-').reverse().join('/')}</td><td class="g">${fmt(h.fat)}</td><td>${h.vd}</td><td class="mono">${fmt(t)}</td><td class="r">${fmt(h.inv)}</td><td class="${l>=0?'g':'r'}">${fmt(l)}</td><td class="${r2>=0?'g':'r'}">${pct(r2)}</td><td><button class="btn-del" onclick="delDia(${i})">×</button></td>`;
+    tbody.appendChild(tr);
+  });
+  const chartData=op.hist.slice().reverse().slice(-periodo);
+  renderChart(chartData);
+}
+
+function delDia(i) { const op=getOp(); if(!op) return; op.hist.splice(i,1); save('ops_v2',ops); renderOp(); }
+
+function calcDia() {
+  const fat=parseFloat(document.getElementById('rg-fat').value)||0;
+  const vd=parseInt(document.getElementById('rg-vd').value)||0;
+  const inv=parseFloat(document.getElementById('rg-inv').value)||0;
+  const tk=vd>0?fat/vd:0, l=fat-inv, r=inv>0?(l/inv)*100:0;
+  document.getElementById('cr-tk').textContent=fmt(tk);
+  document.getElementById('cr-lc').textContent=fmt(l);
+  document.getElementById('cr-lc').style.color=l>=0?'var(--green)':'var(--red)';
+  document.getElementById('cr-roi').textContent=pct(r);
+  document.getElementById('cr-roi').style.color=r>=0?'var(--green)':'var(--red)';
+}
+
+function renderChart(hist) {
+  const labels=hist.map(h=>h.data.split('-').slice(1).join('/'));
+  const values=hist.map(h=>Math.round(h.fat));
+  if(chart) chart.destroy();
+  chart=new Chart(document.getElementById('chartOp'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Faturamento',data:values,backgroundColor:'rgba(57,224,120,0.7)',borderRadius:5,borderSkipped:false}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+fmt(c.raw)}}},
+      scales:{
+        x:{ticks:{color:'#555',font:{size:10},maxRotation:45},grid:{display:false},border:{color:'#2a2a2a'}},
+        y:{ticks:{color:'#555',font:{size:10},callback:v=>'R$'+v},grid:{color:'rgba(255,255,255,0.04)'},border:{color:'#2a2a2a'}}
+      }
+    }
+  });
+}
+
+// AGENDAMENTOS
+let agendamentos = store('agendamentos_v2');
+function salvarAgendamento() {
+  const nome=document.getElementById('ag-nome').value.trim();
+  const data=document.getElementById('ag-data').value;
+  if(!nome||!data) return alert('Preencha nome e data');
+  agendamentos.push({id:Date.now().toString(),nome,wpp:document.getElementById('ag-wpp').value.trim(),data,hora:document.getElementById('ag-hora').value,obs:document.getElementById('ag-obs').value.trim(),status:'pendente'});
+  agendamentos.sort((a,b)=>a.data.localeCompare(b.data));
+  save('agendamentos_v2',agendamentos);
+  ['ag-nome','ag-wpp','ag-obs'].forEach(id=>document.getElementById(id).value='');
+  renderAgendamentos();
+}
+function renderAgendamentos() {
+  const today=new Date().toISOString().split('T')[0];
+  const tbody=document.getElementById('ag-body');
+  tbody.innerHTML='';
+  if(!agendamentos.length){tbody.innerHTML='<tr><td colspan="5" class="empty">Nenhum agendamento</td></tr>';return}
+  agendamentos.forEach((ag,i)=>{
+    const isToday=ag.data===today;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${ag.nome}${isToday?'<span class="today">Hoje</span>':''}</td>
+      <td class="mono">${ag.data.split('-').reverse().join('/')} ${ag.hora||''}</td>
+      <td>${ag.obs||'-'}</td>
+      <td><select class="status-sel" onchange="updateAgStatus(${i},this.value)">
+        <option value="pendente" ${ag.status==='pendente'?'selected':''}>Pendente</option>
+        <option value="contatado" ${ag.status==='contatado'?'selected':''}>Contatado</option>
+        <option value="convertido" ${ag.status==='convertido'?'selected':''}>Convertido</option>
+        <option value="perdido" ${ag.status==='perdido'?'selected':''}>Perdido</option>
+      </select></td>
+      <td style="display:flex;gap:6px;align-items:center">
+        ${ag.wpp?`<a class="wpp-btn" href="https://wa.me/55${ag.wpp}" target="_blank">💬 Abrir</a>`:''}
+        <button class="btn-del" onclick="delAg(${i})">×</button>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+function updateAgStatus(i,val){agendamentos[i].status=val;save('agendamentos_v2',agendamentos);}
+function delAg(i){agendamentos.splice(i,1);save('agendamentos_v2',agendamentos);renderAgendamentos();}
+
+// CLIENTES
+let clientes = store('clientes_v2');
+function salvarCliente() {
+  const nome=document.getElementById('cl-nome').value.trim();
+  if(!nome) return alert('Preencha o nome');
+  clientes.push({id:Date.now().toString(),nome,wpp:document.getElementById('cl-wpp').value.trim(),email:document.getElementById('cl-email').value.trim(),prod:document.getElementById('cl-prod').value.trim(),valor:parseFloat(document.getElementById('cl-valor').value)||0,data:document.getElementById('cl-data').value});
+  save('clientes_v2',clientes);
+  ['cl-nome','cl-wpp','cl-email','cl-prod','cl-valor'].forEach(id=>document.getElementById(id).value='');
+  renderClientes();
+}
+function renderClientes() {
+  const tbody=document.getElementById('cl-body');
+  tbody.innerHTML='';
+  if(!clientes.length){tbody.innerHTML='<tr><td colspan="6" class="empty">Nenhum cliente cadastrado</td></tr>';return}
+  clientes.forEach((cl,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${cl.nome}</td><td>${cl.prod||'-'}</td><td class="g">${cl.valor?fmt(cl.valor):'-'}</td><td class="mono">${cl.data?cl.data.split('-').reverse().join('/'):'-'}</td><td>${cl.wpp?`<a class="wpp-btn" href="https://wa.me/55${cl.wpp}" target="_blank">💬 Abrir</a>`:'-'}</td><td><button class="btn-del" onclick="delCl(${i})">×</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+function delCl(i){clientes.splice(i,1);save('clientes_v2',clientes);renderClientes();}
+
+// CALCULADORA
+function calcStandalone() {
+  const fat=parseFloat(document.getElementById('ca-fat').value)||0;
+  const vd=parseInt(document.getElementById('ca-vd').value)||0;
+  const inv=parseFloat(document.getElementById('ca-inv').value)||0;
+  const tk=vd>0?fat/vd:0,cpv=vd>0?inv/vd:0,l=fat-inv,r=inv>0?(l/inv)*100:0,roas=inv>0?fat/inv:0;
+  document.getElementById('ca-tk').textContent=fmt(tk);
+  document.getElementById('ca-cpv').textContent=fmt(cpv);
+  document.getElementById('ca-lc').textContent=fmt(l);
+  document.getElementById('ca-lc').style.color=l>=0?'var(--green)':'var(--red)';
+  document.getElementById('ca-roi').textContent=pct(r);
+  document.getElementById('ca-roi').style.color=r>=0?'var(--green)':'var(--red)';
+  document.getElementById('ca-roas').textContent=roas.toFixed(2)+'x';
+}
+
+// INIT
+renderOpsNav();
+if(ops.length) showOp(ops[0].id);
+</script>
+</body>
+</html>
